@@ -1,0 +1,6 @@
+{
+  "name": "Meridian — AI Data Analyst",
+  "description": "Intelligent data analysis platform for CSV and Excel datasets featuring automated exploratory data analysis, interactive visualizations, Gemini-powered conversational querying, machine learning modeling, and executive PDF/Excel reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

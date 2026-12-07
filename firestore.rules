@@ -1,0 +1,241 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function datasetExists(userId, datasetId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/datasets/$(datasetId));
+    }
+
+    function datasetExistsAfter(userId, datasetId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/datasets/$(datasetId));
+    }
+
+    function datasetOwnerMatches(userId, datasetId) {
+      return get(/databases/$(database)/documents/users/$(userId)/datasets/$(datasetId)).data.ownerId == request.auth.uid;
+    }
+
+    function datasetOwnerMatchesAfter(userId, datasetId) {
+      return getAfter(/databases/$(database)/documents/users/$(userId)/datasets/$(datasetId)).data.ownerId == request.auth.uid;
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDataset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'sourceFile', 'columns',
+          'rowCount', 'columnCount', 'chunkCount', 'qualityScore', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'sourceFile', 'columns',
+          'rowCount', 'columnCount', 'chunkCount', 'qualityScore', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.sourceFile is string && data.sourceFile.size() >= 1 && data.sourceFile.size() <= 180
+        && data.columns is list && data.columns.size() >= 1 && data.columns.size() <= 100 && data.columns[0] is map
+        && data.rowCount is int && data.rowCount >= 0 && data.rowCount <= 25000
+        && data.columnCount is int && data.columnCount >= 1 && data.columnCount <= 100
+        && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 250
+        && data.qualityScore is number && data.qualityScore >= 0 && data.qualityScore <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChunk(data, userId, datasetId) {
+      return data.keys().hasAll(['ownerId', 'datasetId', 'chunkIndex', 'rows', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'datasetId', 'chunkIndex', 'rows', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && isValidId(data.ownerId)
+        && data.datasetId is string && data.datasetId == datasetId && isValidId(data.datasetId)
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 250
+        && data.rows is list && data.rows.size() <= 200
+        && (data.rows.size() == 0 || data.rows[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStep(data, userId, datasetId) {
+      return data.keys().hasAll(['ownerId', 'datasetId', 'category', 'action', 'resultSummary', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'datasetId', 'category', 'action', 'resultSummary', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && isValidId(data.ownerId)
+        && data.datasetId is string && data.datasetId == datasetId && isValidId(data.datasetId)
+        && data.category is string && data.category.size() <= 32
+        && data.category in ['upload', 'cleaning', 'query', 'visualization', 'ml', 'report']
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 160
+        && data.resultSummary is string && data.resultSummary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data, userId, datasetId) {
+      return data.keys().hasAll([
+          'ownerId', 'datasetId', 'title', 'executiveSummary', 'dataQualityAssessment',
+          'keyFindings', 'statisticalObservations', 'strategicRecommendations', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'datasetId', 'title', 'executiveSummary', 'dataQualityAssessment',
+          'keyFindings', 'statisticalObservations', 'strategicRecommendations', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && isValidId(data.ownerId)
+        && data.datasetId is string && data.datasetId == datasetId && isValidId(data.datasetId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.executiveSummary is string && data.executiveSummary.size() >= 1 && data.executiveSummary.size() <= 3000
+        && data.dataQualityAssessment is string && data.dataQualityAssessment.size() <= 2000
+        && data.keyFindings is list && data.keyFindings.size() <= 15
+        && (data.keyFindings.size() == 0 || data.keyFindings[0] is map)
+        && data.statisticalObservations is list && data.statisticalObservations.size() <= 20
+        && (data.statisticalObservations.size() == 0 || data.statisticalObservations[0] is string)
+        && data.strategicRecommendations is list && data.strategicRecommendations.size() <= 15
+        && (data.strategicRecommendations.size() == 0 || data.strategicRecommendations[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // /users/{userId} — Private User Profiles (PII Strictly Owner-Only)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // =======================================================================
+      // /users/{userId}/datasets/{datasetId}
+      // =======================================================================
+      match /datasets/{datasetId} {
+        allow get: if isOwner(userId) && isValidId(datasetId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(datasetId)
+          && isValidDataset(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(datasetId)
+          && isValidDataset(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['rowCount', 'chunkCount', 'qualityScore', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(datasetId) && existing().ownerId == request.auth.uid;
+
+        // =====================================================================
+        // /users/{userId}/datasets/{datasetId}/chunks/{chunkId}
+        // =====================================================================
+        match /chunks/{chunkId} {
+          allow get: if isOwner(userId) && isValidId(datasetId) && isValidId(chunkId)
+            && existing().ownerId == request.auth.uid
+            && datasetOwnerMatches(userId, datasetId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isOwner(userId)
+            && isValidId(datasetId) && isValidId(chunkId)
+            && isValidChunk(incoming(), userId, datasetId)
+            && incoming().createdAt == request.time
+            && datasetExistsAfter(userId, datasetId)
+            && datasetOwnerMatchesAfter(userId, datasetId);
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(datasetId) && isValidId(chunkId)
+            && existing().ownerId == request.auth.uid
+            && (!datasetExists(userId, datasetId) || datasetOwnerMatches(userId, datasetId));
+        }
+
+        // =====================================================================
+        // /users/{userId}/datasets/{datasetId}/steps/{stepId}
+        // =====================================================================
+        match /steps/{stepId} {
+          allow get: if isOwner(userId) && isValidId(datasetId) && isValidId(stepId)
+            && existing().ownerId == request.auth.uid
+            && datasetOwnerMatches(userId, datasetId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isOwner(userId)
+            && isValidId(datasetId) && isValidId(stepId)
+            && isValidStep(incoming(), userId, datasetId)
+            && incoming().createdAt == request.time
+            && datasetExistsAfter(userId, datasetId)
+            && datasetOwnerMatchesAfter(userId, datasetId);
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(datasetId) && isValidId(stepId)
+            && existing().ownerId == request.auth.uid
+            && (!datasetExists(userId, datasetId) || datasetOwnerMatches(userId, datasetId));
+        }
+
+        // =====================================================================
+        // /users/{userId}/datasets/{datasetId}/reports/{reportId}
+        // =====================================================================
+        match /reports/{reportId} {
+          allow get: if isOwner(userId) && isValidId(datasetId) && isValidId(reportId)
+            && existing().ownerId == request.auth.uid
+            && datasetOwnerMatches(userId, datasetId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isOwner(userId)
+            && isValidId(datasetId) && isValidId(reportId)
+            && isValidReport(incoming(), userId, datasetId)
+            && incoming().createdAt == request.time
+            && datasetExists(userId, datasetId)
+            && datasetOwnerMatches(userId, datasetId);
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(datasetId) && isValidId(reportId)
+            && existing().ownerId == request.auth.uid
+            && (!datasetExists(userId, datasetId) || datasetOwnerMatches(userId, datasetId));
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile stored privately under the user's UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "Dataset": {
+      "title": "Dataset",
+      "description": "Normalized metadata document for a user-uploaded CSV or Excel dataset.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sourceFile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "columns": {
+          "type": "array",
+          "description": "Bounded column schema array (max 100 columns)."
+        },
+        "rowCount": {
+          "type": "number"
+        },
+        "columnCount": {
+          "type": "number"
+        },
+        "chunkCount": {
+          "type": "number"
+        },
+        "qualityScore": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "description",
+        "sourceFile",
+        "columns",
+        "rowCount",
+        "columnCount",
+        "chunkCount",
+        "qualityScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DatasetChunk": {
+      "title": "DatasetChunk",
+      "description": "Bounded chunk of up to 200 parsed dataset rows belonging to a parent Dataset.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "datasetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "array",
+          "description": "Up to 200 native map row records."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "datasetId", "chunkIndex", "rows", "createdAt"]
+    },
+    "ReproducibilityStep": {
+      "title": "ReproducibilityStep",
+      "description": "Immutable audit trail entry logging upload, cleaning, query, ML, or report actions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "datasetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["upload", "cleaning", "query", "visualization", "ml", "report"],
+          "maxLength": 32
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "resultSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "datasetId", "category", "action", "resultSummary", "createdAt"]
+    },
+    "SavedReport": {
+      "title": "SavedReport",
+      "description": "Generated executive analytical report persisted under a parent Dataset.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "datasetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "executiveSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "dataQualityAssessment": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "keyFindings": {
+          "type": "array"
+        },
+        "statisticalObservations": {
+          "type": "array"
+        },
+        "strategicRecommendations": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "datasetId",
+        "title",
+        "executiveSummary",
+        "dataQualityAssessment",
+        "keyFindings",
+        "statisticalObservations",
+        "strategicRecommendations",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/datasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/Dataset" },
+      "description": "Metadata and schema for each dataset uploaded by the user."
+    },
+    "/users/{userId}/datasets/{datasetId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DatasetChunk" },
+      "description": "Normalized row chunks (<= 200 rows each) belonging to a dataset."
+    },
+    "/users/{userId}/datasets/{datasetId}/steps/{stepId}": {
+      "schema": { "$ref": "#/entities/ReproducibilityStep" },
+      "description": "Chronological reproducibility audit entries for a dataset."
+    },
+    "/users/{userId}/datasets/{datasetId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SavedReport" },
+      "description": "Generated executive reports stored under a dataset."
+    }
+  }
+}
