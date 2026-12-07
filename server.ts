@@ -26,6 +26,28 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
+// Optional explicit-origin CORS for split frontend/backend hosting (e.g. GitHub Pages + Render/Cloud Run)
+const allowedOrigins = (process.env.CORS_ALLOWED_ORIGIN ?? '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+if (allowedOrigins.length > 0) {
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin?.replace(/\/+$/, '');
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    }
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    return next();
+  });
+}
+
 app.use(express.json({ limit: '25mb' }));
 
 // File upload middleware (memory-buffered, max 15 MB, CSV/TSV/XLSX only)

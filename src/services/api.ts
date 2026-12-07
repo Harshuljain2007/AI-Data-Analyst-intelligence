@@ -14,6 +14,12 @@ import type {
   ReproducibilityStep,
 } from '../types/analytics';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 async function getBearerHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) throw new Error('Authentication required. Please sign in.');
@@ -28,7 +34,7 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = await getBearerHeaders(
     init?.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' }
   );
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     ...init,
     headers: {
       ...headers,
@@ -166,7 +172,7 @@ export async function downloadExcelWorkbook(payload: {
   reproducibilityLog: ReproducibilityStep[];
 }): Promise<void> {
   const headers = await getBearerHeaders({ 'Content-Type': 'application/json' });
-  const res = await fetch('/api/compute/export-excel', {
+  const res = await fetch(apiUrl('/api/compute/export-excel'), {
     method: 'POST',
     headers,
     body: JSON.stringify(payload),
