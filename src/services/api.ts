@@ -43,6 +43,11 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if ((res.status === 404 || res.status === 405) && !API_BASE && url.startsWith('/api/')) {
+      throw new Error(
+        'Backend API (/api) is not running on this static host. Deploy the Node server (Render/Cloud Run/Railway) and set VITE_API_BASE_URL, or open the full-stack app URL.'
+      );
+    }
     throw new Error(typeof data?.error === 'string' ? data.error : `Request failed (${res.status})`);
   }
   return data as T;
